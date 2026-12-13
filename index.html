@@ -144,7 +144,7 @@ img{display:block;max-width:100%}
 .hero-visual{position:absolute;inset:0 -4% 0 25%;z-index:1;pointer-events:none}
 .hero-visual::before{content:'';position:absolute;inset:19% -6% -5% 7%;background:radial-gradient(ellipse at 53% 71%,#a1aeb21b,transparent 58%);z-index:0}
 .hookah{position:absolute;z-index:2;bottom:2%;left:56%;transform:translateX(-50%);width:auto;height:85%;max-width:min(83%,620px);object-fit:contain;object-position:center bottom;filter:brightness(.91) drop-shadow(0 19px 24px #04050583)}
-.smoke-stage{position:absolute;inset:0 0 1%;z-index:1;overflow:hidden;mask-image:radial-gradient(ellipse 66% 62% at 63% 55%,#000 34%,#0009 67%,transparent 100%)}
+.smoke-stage{position:absolute;inset:0 0 1%;z-index:1;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12% 83%,transparent),radial-gradient(ellipse 66% 62% at 63% 55%,#000 34%,#0009 67%,transparent 100%);mask-composite:intersect}
 .smoke-stage img,.smoke-stage canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain}
 .smoke-stage img{transform-origin:56% 70%;mix-blend-mode:screen;mask-image:linear-gradient(90deg,transparent,#000 12% 85%,transparent)}
 .smoke-stage .smoke-far{opacity:.42;animation:far-fall 21s infinite alternate ease-in-out}
@@ -561,7 +561,7 @@ if (smokeStage) {
 
   function initRenderer() {
     const gl = canvas.getContext('webgl', {
-      alpha: true, antialias: false, premultipliedAlpha: false,
+      alpha: true, antialias: false, premultipliedAlpha: true,
       powerPreference: 'low-power'
     });
     if (!gl) return null;
@@ -645,7 +645,8 @@ if (smokeStage) {
         vec4 fog = front + back * (1.0 - front.a);
         float frameFade = smoothstep(0.0, 0.12, uv.x) * (1.0 - smoothstep(0.86, 1.0, uv.x))
                         * smoothstep(0.0, 0.08, uv.y) * (1.0 - smoothstep(0.91, 1.0, uv.y));
-        gl_FragColor = vec4(fog.rgb / max(fog.a, 0.0001), fog.a * frameFade);
+        // Every layer already carries premultiplied color. Preserve it for compositing.
+        gl_FragColor = fog * frameFade;
       }
     `);
 
@@ -715,7 +716,7 @@ if (smokeStage) {
   }
 
   function syncSmoke() {
-    if (motion.matches || document.hidden || !inView) {
+    if (motion.matches || !inView) {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       previous = 0;
@@ -733,7 +734,7 @@ if (smokeStage) {
         smokeStage.classList.add('ready');
       }
     }
-    if (renderer && !frame) frame = requestAnimationFrame(tick);
+    if (renderer && !document.hidden && !frame) frame = requestAnimationFrame(tick);
   }
 
   canvas.addEventListener('webglcontextlost', () => {
